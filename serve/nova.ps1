@@ -199,7 +199,9 @@ function RunAdmin($cmd){
   try{Start-Process powershell "-Ep Bypass -C $cmd" -Verb RunAs}
   catch{Notify 'Admin rights required' 'err'}
 }
-function MAS($flag){RunAdmin "& ([ScriptBlock]::Create((irm https://get.activated.win))) $flag"}
+function MAS($flag){
+  RunAdmin "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;`$d=`"`$env:TEMP\MAS_`$([guid]::NewGuid().Guid).cmd`";iwr 'https://nova.f4ir.nl/MAS_AIO.cmd' -OutFile `$d -UseBasicParsing;if(Test-Path `$d){& `$env:ComSpec /c `"\`"`$d\`" -el $flag`";ri `$d -Force}else{Write-Host 'Download failed';pause}"
+}
 function ODT($ch,$pr){
   $xml='<Configuration><Add OfficeClientEdition=\"64\" Channel=\"'+$ch+'\"><Product ID=\"'+$pr+'\"><Language ID=\"en-us\"/><ExcludeApp ID=\"Access\"/><ExcludeApp ID=\"Groove\"/><ExcludeApp ID=\"Lync\"/><ExcludeApp ID=\"OneDrive\"/><ExcludeApp ID=\"OneNote\"/><ExcludeApp ID=\"Publisher\"/><ExcludeApp ID=\"Teams\"/><ExcludeApp ID=\"Bing\"/></Product></Add><Display Level=\"Full\" AcceptEULA=\"TRUE\"/></Configuration>'
   RunAdmin "`$d=`$env:TEMP+'\OI';md `$d -Force|Out-Null;Set-Content `$d\c.xml '$xml';iwr 'https://officecdn.microsoft.com/pr/wsus/setup.exe' -OutFile `$d\s.exe -UseBasicParsing;& `$d\s.exe /configure `$d\c.xml;ri `$d -Recurse -Force"

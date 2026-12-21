@@ -156,7 +156,7 @@ $ft=New-Object Windows.Forms.Panel -Property @{Location='0,436';Size='560,24';Ba
 $ft.Add_Paint({
   $g=$_.Graphics;$g.TextRenderingHint='ClearTypeGridFit'
   $g.DrawString('nova.f4ir.nl',$fFoot,$brTxtD,16,4)
-  $g.DrawString('v1.2',$fFoot,$brTxtD,516,4)
+  $g.DrawString('v1.3',$fFoot,$brTxtD,516,4)
 })
 $f.Controls.Add($ft)
 
@@ -196,11 +196,55 @@ function AddCard($text,$desc,$x,$y,$w,$h,$action){
 
 # --- Functions ---
 function RunAdmin($cmd){
-  try{Start-Process powershell "-Ep Bypass -C $cmd" -Verb RunAs}
+  try{Start-Process powershell "-WindowStyle Hidden -Ep Bypass -C $cmd" -Verb RunAs}
   catch{Notify 'Admin rights required' 'err'}
 }
-function MAS($flag){
-  RunAdmin "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;`$d=`"`$env:TEMP\MAS_`$([guid]::NewGuid().Guid).cmd`";iwr 'https://nova.f4ir.nl/MAS_AIO.cmd' -OutFile `$d -UseBasicParsing;if(Test-Path `$d){& `$env:ComSpec /c `"\`"`$d\`" -el $flag`";ri `$d -Force}else{Write-Host 'Download failed';pause}"
+function MAS($flag,$label){
+  # Show loading overlay (double buffered)
+  $script:masOv=New-Object Windows.Forms.Panel -Property @{Location='0,52';Size='560,398';BackColor=$bg}
+  $script:masOv.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($script:masOv,$true,$null)
+  $script:masSpin=0
+  $script:masOv.Add_Paint({
+    $g=$_.Graphics;$g.TextRenderingHint='ClearTypeGridFit'
+    $d=@('.  ','.. ','...')
+    $txt=$label+' '+$d[$script:masSpin%3]
+    $sz=$g.MeasureString($txt,$fTitle)
+    $g.DrawString($txt,$fTitle,$brAcc,(560-$sz.Width)/2,175)
+    $sz2=$g.MeasureString('This may take a moment',$fDesc)
+    $g.DrawString('This may take a moment',$fDesc,$brTxtD,(560-$sz2.Width)/2,200)
+  })
+  $f.Controls.Add($script:masOv);$script:masOv.BringToFront()
+  $script:masAnim=New-Object Windows.Forms.Timer -Property @{Interval=600}
+  $script:masAnim.Add_Tick({$script:masSpin++;$script:masOv.Invalidate()})
+  $script:masAnim.Start()
+
+  # Write temp script
+  $script:masMarker="$env:TEMP\nova_mas_done_$(Get-Random)"
+  $ts="$env:TEMP\nova_mas_$(Get-Random).ps1"
+  $sc=@"
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+`$f="`$env:SystemRoot\Temp\MAS_`$([guid]::NewGuid().Guid).cmd"
+Invoke-WebRequest 'https://nova.f4ir.nl/MAS_AIO.cmd' -OutFile `$f -UseBasicParsing
+if(Test-Path `$f){
+  & cmd.exe /c "`"`$f`" $flag"
+  Remove-Item `$f -Force -ErrorAction SilentlyContinue
+}
+'done' | Set-Content '$($script:masMarker)' -Force
+"@
+  Set-Content $ts $sc -Force
+  Start-Process powershell "-WindowStyle Hidden -Ep Bypass -File `"$ts`""
+
+  # Poll for completion
+  $script:masPoll=New-Object Windows.Forms.Timer -Property @{Interval=1000}
+  $script:masPoll.Add_Tick({
+    if(Test-Path $script:masMarker){
+      $script:masPoll.Stop();$script:masAnim.Stop()
+      $f.Controls.Remove($script:masOv);$script:masOv.Dispose()
+      Remove-Item $script:masMarker -Force -ErrorAction SilentlyContinue
+      Notify "$label completed" 'ok'
+    }
+  })
+  $script:masPoll.Start()
 }
 function ODT($ch,$pr){
   $xml='<Configuration><Add OfficeClientEdition=\"64\" Channel=\"'+$ch+'\"><Product ID=\"'+$pr+'\"><Language ID=\"en-us\"/><ExcludeApp ID=\"Access\"/><ExcludeApp ID=\"Groove\"/><ExcludeApp ID=\"Lync\"/><ExcludeApp ID=\"OneDrive\"/><ExcludeApp ID=\"OneNote\"/><ExcludeApp ID=\"Publisher\"/><ExcludeApp ID=\"Teams\"/><ExcludeApp ID=\"Bing\"/></Product></Add><Display Level=\"Full\" AcceptEULA=\"TRUE\"/></Configuration>'
@@ -213,12 +257,32 @@ $col1=16;$col2=288;$cw=256;$ch=48;$fw=528
 
 $ry=10
 AddSec 'WINDOWS' $col1 $ry;$ry+=18
-AddCard 'Activate Windows' 'Permanent license (HWID)' $col1 $ry $cw $ch {MAS '/HWID'}
-AddCard 'Activate Server' 'KMS38, valid until 2038' $col2 $ry $cw $ch {MAS '/KMS38'}
+AddCard 'Activate Windows' 'Permanent license (HWID)' $col1 $ry $cw $ch {
+  $r=Start-Process cscript -ArgumentList '//nologo',"$env:SystemRoot\System32\slmgr.vbs",'/xpr' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:TEMP\nova_slm.txt" 2>$null
+  $st=Get-Content "$env:TEMP\nova_slm.txt" -Raw -ErrorAction SilentlyContinue
+  Remove-Item "$env:TEMP\nova_slm.txt" -Force -ErrorAction SilentlyContinue
+  if($st-match'permanently activated'){Notify 'Windows is already activated' 'ok';return}
+  MAS '/HWID' 'Activating Windows'
+}
+AddCard 'Activate Server' 'KMS38, valid until 2038' $col2 $ry $cw $ch {
+  $r=Start-Process cscript -ArgumentList '//nologo',"$env:SystemRoot\System32\slmgr.vbs",'/xpr' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:TEMP\nova_slm.txt" 2>$null
+  $st=Get-Content "$env:TEMP\nova_slm.txt" -Raw -ErrorAction SilentlyContinue
+  Remove-Item "$env:TEMP\nova_slm.txt" -Force -ErrorAction SilentlyContinue
+  if($st-match'permanently activated'-or$st-match'2038'){Notify 'Server is already activated' 'ok';return}
+  MAS '/KMS38' 'Activating Server'
+}
 $ry+=58
 
 AddSec 'OFFICE' $col1 $ry;$ry+=18
-AddCard 'Activate Office' 'Ohook for installed Office' $col1 $ry $fw $ch {MAS '/Ohook'}
+AddCard 'Activate Office' 'Ohook for installed Office' $col1 $ry $fw $ch {
+  $ospp=@("$env:ProgramFiles\Microsoft Office\Office16\ospp.vbs","${env:ProgramFiles(x86)}\Microsoft Office\Office16\ospp.vbs")
+  $vbs=$ospp|Where-Object{Test-Path $_}|Select-Object -First 1
+  if(!$vbs){Notify 'Office is not installed' 'err';return}
+  $ohook=@("$env:ProgramFiles\Microsoft Office\root\vfs\System\sppc.dll","${env:ProgramFiles(x86)}\Microsoft Office\root\vfs\System\sppc.dll")
+  $oh=$ohook|Where-Object{(Test-Path $_)-and(Get-Item $_).Length-lt50000}|Select-Object -First 1
+  if($oh){Notify 'Office is already activated' 'ok';return}
+  MAS '/Ohook' 'Activating Office'
+}
 $ry+=54
 AddCard 'Install Office 365' 'Microsoft 365' $col1 $ry 168 $ch {ODT 'Current' 'O365ProPlusRetail'}
 AddCard 'Install 2024 LTSC' 'No subscription' 192 $ry 168 $ch {ODT 'PerpetualVL2024' 'ProPlus2024Volume'}

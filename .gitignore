@@ -1,0 +1,8 @@
+build/
+locked/
+*.exe
+*.syso
+*.bak
+*.bak2
+*.bak-edit
+*.log

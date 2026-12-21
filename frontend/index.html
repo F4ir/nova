@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Nova</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="nova.css">
+<script src="/wails/ipc.js"></script>
+<script src="/wails/runtime.js"></script>
+</head>
+<body>
+<div id="intro"><canvas></canvas><button class="skip">Skip</button></div>
+<canvas id="bg"></canvas>
+
+<div id="shell" class="hide">
+  <header id="titlebar">
+    <div class="tb-left">
+      <img class="moon" src="mark.svg" alt="">
+      <b id="tbName">NOVA</b><span id="tbVer"></span>
+      <span id="tbSaved"></span>
+    </div>
+    <div class="tb-right">
+      <div id="editTools"></div>
+      <button class="tb-btn log" id="btnLog" title="Activity log"><span class="dot"></span><span>Activity</span></button>
+      <button class="tb-btn" id="btnMin" title="Minimaliseren"><svg viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button class="tb-btn" id="btnMax" title="Maximaliseren"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button class="tb-btn close" id="btnClose" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    </div>
+  </header>
+
+  <aside id="side">
+    <div class="brand"><div id="logo"></div></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <nav id="navBottom"></nav>
+      <div class="who"><div class="av"><span id="whoAv">·</span><span id="whoAdm"></span></div><div><div class="nm" id="whoName">…</div><div class="sub" id="whoPc"></div></div></div>
+    </div>
+  </aside>
+
+  <main id="pages"></main>
+</div>
+
+<div id="drawer">
+  <header><b>Activity</b><div><button class="btn ghost sm" id="logClear">Clear</button><button class="btn ghost sm icon" id="logClose" title="Close">✕</button></div></header>
+  <div id="log"></div>
+</div>
+<div id="toasts"></div>
+<div id="modal"></div>
+<div id="menu"></div>
+
+<script src="fx.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

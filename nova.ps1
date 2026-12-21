@@ -196,8 +196,7 @@ function AddCard($text,$desc,$x,$y,$w,$h,$action){
 
 # --- Functions ---
 function RunAdmin($cmd){
-  try{Start-Process powershell "-WindowStyle Hidden -Ep Bypass -C $cmd" -Verb RunAs}
-  catch{Notify 'Admin rights required' 'err'}
+  Start-Process powershell "-WindowStyle Hidden -Ep Bypass -C $cmd"
 }
 function MAS($flag,$label){
   # Show loading overlay (double buffered)
@@ -226,7 +225,7 @@ function MAS($flag,$label){
 `$f="`$env:SystemRoot\Temp\MAS_`$([guid]::NewGuid().Guid).cmd"
 Invoke-WebRequest 'https://nova.f4ir.nl/MAS_AIO.cmd' -OutFile `$f -UseBasicParsing
 if(Test-Path `$f){
-  & cmd.exe /c "`"`$f`" $flag"
+  & cmd.exe /c `"`"`$f`" $flag`"
   Remove-Item `$f -Force -ErrorAction SilentlyContinue
 }
 'done' | Set-Content '$($script:masMarker)' -Force
@@ -258,16 +257,12 @@ $col1=16;$col2=288;$cw=256;$ch=48;$fw=528
 $ry=10
 AddSec 'WINDOWS' $col1 $ry;$ry+=18
 AddCard 'Activate Windows' 'Permanent license (HWID)' $col1 $ry $cw $ch {
-  $r=Start-Process cscript -ArgumentList '//nologo',"$env:SystemRoot\System32\slmgr.vbs",'/xpr' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:TEMP\nova_slm.txt" 2>$null
-  $st=Get-Content "$env:TEMP\nova_slm.txt" -Raw -ErrorAction SilentlyContinue
-  Remove-Item "$env:TEMP\nova_slm.txt" -Force -ErrorAction SilentlyContinue
+  $st=cscript //nologo "$env:SystemRoot\System32\slmgr.vbs" /xpr 2>$null|Out-String
   if($st-match'permanently activated'){Notify 'Windows is already activated' 'ok';return}
   MAS '/HWID' 'Activating Windows'
 }
 AddCard 'Activate Server' 'KMS38, valid until 2038' $col2 $ry $cw $ch {
-  $r=Start-Process cscript -ArgumentList '//nologo',"$env:SystemRoot\System32\slmgr.vbs",'/xpr' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:TEMP\nova_slm.txt" 2>$null
-  $st=Get-Content "$env:TEMP\nova_slm.txt" -Raw -ErrorAction SilentlyContinue
-  Remove-Item "$env:TEMP\nova_slm.txt" -Force -ErrorAction SilentlyContinue
+  $st=cscript //nologo "$env:SystemRoot\System32\slmgr.vbs" /xpr 2>$null|Out-String
   if($st-match'permanently activated'-or$st-match'2038'){Notify 'Server is already activated' 'ok';return}
   MAS '/KMS38' 'Activating Server'
 }
@@ -298,11 +293,8 @@ AddCard 'Activate WinRAR' 'Write license key' $col1 $ry $cw $ch {
   Notify 'WinRAR activated successfully' 'ok'
 }
 AddCard 'Install WinRAR' 'Silent English install' $col2 $ry $cw $ch {
-  $d="$env:TEMP\WinRAR_$(Get-Random)";New-Item -ItemType Directory $d -Force|Out-Null
-  Invoke-WebRequest 'https://www.win-rar.com/fileadmin/winrar-versions/winrar/winrar-x64-711.exe' -OutFile "$d\winrar.exe" -UseBasicParsing
-  Start-Process "$d\winrar.exe" '/S' -Wait
-  Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
-  Notify 'WinRAR installed' 'ok'
+  Notify 'Downloading WinRAR...' 'ok'
+  RunAdmin "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;`$d=`$env:TEMP+'\WR';md `$d -Force|Out-Null;iwr 'https://www.win-rar.com/fileadmin/winrar-versions/winrar/winrar-x64-711.exe' -OutFile `$d\w.exe -UseBasicParsing;& `$d\w.exe /S;Start-Sleep 3;ri `$d -Recurse -Force"
 }
 $ry+=58
 
@@ -312,14 +304,8 @@ AddCard 'Copy License Key' 'Random key to clipboard' $col1 $ry $cw $ch {
   Notify 'License key copied to clipboard' 'ok'
 }
 AddCard 'Install VMware' 'Download VMware Pro 17' $col2 $ry $cw $ch {
-  $d="$env:TEMP\VMI";New-Item -ItemType Directory $d -Force|Out-Null;$e="$d\vmw.exe"
-  if(!(Test-Path $e)){
-    Invoke-WebRequest 'https://softwareupdate.vmware.com/cds/vmw-desktop/ws/17.6.2/24409262/windows/core/VMware-workstation-17.6.2-24409262.exe.tar' -OutFile "$d\v.tar" -UseBasicParsing
-    tar -xf "$d\v.tar" -C $d
-    $x=Get-ChildItem $d -Filter 'VMware-workstation*' -Recurse|Select-Object -First 1
-    if($x){Move-Item $x.FullName $e -Force};Remove-Item "$d\v.tar" -Force
-  }
-  if(Test-Path $e){Start-Process $e}else{Notify 'Download failed' 'err'}
+  Notify 'Downloading VMware...' 'ok'
+  RunAdmin "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;`$d=`$env:TEMP+'\VMI';md `$d -Force|Out-Null;`$e=`$d+'\vmw.exe';if(!(Test-Path `$e)){iwr 'https://softwareupdate.vmware.com/cds/vmw-desktop/ws/17.6.2/24409262/windows/core/VMware-workstation-17.6.2-24409262.exe.tar' -OutFile `$d\v.tar -UseBasicParsing;tar -xf `$d\v.tar -C `$d;`$x=gci `$d -Filter 'VMware-workstation*' -Recurse|select -First 1;if(`$x){mv `$x.FullName `$e -Force};ri `$d\v.tar -Force};if(Test-Path `$e){& `$e}"
 }
 
 [void]$f.ShowDialog()

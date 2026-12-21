@@ -171,7 +171,7 @@ func saveProject(p Project) error {
 
 func starterProject() Project {
 	return Project{
-		ID: newID(), Name: `Nova`, Version: `1.0`,
+		ID: newID(), Name: `Nova`, Version: `1.2`,
 		Tabs: []Tab{
 {
 ID: `1a73dd30247f`,

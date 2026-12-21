@@ -156,7 +156,7 @@ $ft=New-Object Windows.Forms.Panel -Property @{Location='0,436';Size='560,24';Ba
 $ft.Add_Paint({
   $g=$_.Graphics;$g.TextRenderingHint='ClearTypeGridFit'
   $g.DrawString('nova.f4ir.nl',$fFoot,$brTxtD,16,4)
-  $g.DrawString('v1.0',$fFoot,$brTxtD,516,4)
+  $g.DrawString('v1.2',$fFoot,$brTxtD,516,4)
 })
 $f.Controls.Add($ft)
 

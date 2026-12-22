@@ -69,7 +69,7 @@ irm nova.f4ir.nl | iex
 
 This opens a lightweight PowerShell version with the same actions. It auto-elevates to admin when needed, has a clean dark UI with rounded corners, and closes itself when you're done. No files are left behind.
 
-The command version is useful when you're setting up a PC and just need to activate things quickly without downloading an app first. One line in PowerShell and you're done.
+The command version is useful when you're setting up a PC and just need to activate things quickly without downloading an app first. One line, one click, done.
 
 For the full app with settings, background themes and update checks, use `NovaApp.exe` from the [latest release](../../releases/latest).
 
